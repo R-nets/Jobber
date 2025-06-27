@@ -1,0 +1,9 @@
+﻿@model IEnumerable<Jobber.Models.Job>
+<h2>Search Results</h2>
+@foreach (var job in Model)
+{
+    <div>
+        <h3>@job.Title</h3>
+        <p>@job.Category</p>
+    </div>
+}

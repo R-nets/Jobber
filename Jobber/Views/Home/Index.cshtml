@@ -1,0 +1,23 @@
+﻿@model IEnumerable<Jobber.Models.Job>
+@{
+    ViewData["Title"] = "Job Listings";
+}
+
+<form asp-action="Search" method="get">
+    <select name="category" class="form-select">
+        @foreach (var cat in ViewBag.Categories)
+        {
+            <option value="@cat">@cat</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+@foreach (var job in Model)
+{
+    <div class="card m-2 p-2">
+        <h3>@job.Title</h3>
+        <p>@job.Category</p>
+        <p>@job.Description</p>
+    </div>
+}

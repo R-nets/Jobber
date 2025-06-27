@@ -1,0 +1,69 @@
+﻿@model Jobber.ViewModels.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Register";
+}
+
+<h2 class="mb-4">Register</h2>
+
+@Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
+
+<form asp-action="Register" method="post">
+    @Html.AntiForgeryToken()
+
+    <!-- Username -->
+    <div class="mb-3">
+        <label asp-for="UserName" class="form-label">Username</label>
+        <input asp-for="UserName" class="form-control" placeholder="Enter your username" />
+        <span asp-validation-for="UserName" class="text-danger"></span>
+    </div>
+
+    <!-- Email -->
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label">Email Address</label>
+        <input asp-for="Email" class="form-control" placeholder="Enter your email" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+
+    <!-- Number -->
+    <div class="mb-3">
+        <label asp-for="ContactNumber" class="form-label">Contact Number</label>
+        <input asp-for="ContactNumber" class="form-control"
+               placeholder="+65XXXXXXXX"
+               inputmode="tel"
+               pattern="^\+?\d{7,15}$"
+               oninput="this.value = this.value.replace(/[^+\d]/g, '')" />
+        <small class="form-text text-muted">
+            Format: +CountryCode followed by digits (e.g., +6598765432). No special characters.
+        </small>
+        <span asp-validation-for="ContactNumber" class="text-danger"></span>
+    </div>
+
+    <!-- Position -->
+    <div class="mb-3">
+        <label asp-for="Role" class="form-label">Register As</label>
+        <select asp-for="Role" class="form-select">
+            <option disabled selected value="">-- Select Role --</option>
+            <option value="JobSeeker">Job Seeker</option>
+            <option value="HR">HR</option>
+            <option value="Admin">Admin</option>
+        </select>
+        <span asp-validation-for="Role" class="text-danger"></span>
+    </div>
+
+    <!-- Password -->
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label">Password</label>
+        <input asp-for="Password" type="password" class="form-control" placeholder="Enter password" />
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+
+    <!-- Double-check -->
+    <div class="mb-3">
+        <label asp-for="ConfirmPassword" class="form-label">Confirm Password</label>
+        <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Confirm your password" />
+        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Register</button>
+</form>
