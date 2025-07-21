@@ -7,6 +7,7 @@
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Jobber.styles.css" asp-append-version="true" />
 </head>
 <body>
@@ -24,12 +25,17 @@
                             <a class="nav-link text-dark" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Home" asp-action="Search">Search</a>
+                            <a class="nav-link text-dark" asp-controller="Jobs" asp-action="Search">Search</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                     </ul>
+
+                    <form asp-controller="Jobs" asp-action="Search" method="get" class="search-form me-3" style="max-width: 300px;">
+                        <input type="text" name="searchTerm" class="form-control form-control-sm" placeholder="Search jobs..." />
+                        <button class="btn btn-outline-primary btn-sm" type="submit">Search</button>
+                    </form>
 
                     <!-- Login Dropdown -->
                     <ul class="navbar-nav ms-auto">
@@ -53,6 +59,15 @@
                                     {
                                         <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Admin Panel</a></li>
                                     }
+                                    @if (User.IsInRole("HR"))
+                                    {
+                                        <li class="nav-item">
+                                            <a class="dropdown-item" asp-controller="HR" asp-action="Dashboard">HR Dashboard</a>
+                                        </li>
+                                    }
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Messages">View Admin Messages</a>
+                                    </li>
                                     <li>
                                         <a class="dropdown-item" asp-controller="Account" asp-action="EditProfile">Edit Profile</a>
                                     </li>
@@ -60,8 +75,9 @@
                                         <a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">Change Password</a>
                                     </li>
                                     <li>
-                                        <form asp-controller="Account" asp-action="Logout" method="post" class="dropdown-item p-0 m-0">
-                                            <button type="submit" class="btn btn-link w-100 text-start dropdown-item">Logout</button>
+                                        <!-- Logout -->
+                                        <form asp-controller="Account" asp-action="Logout" method="post" class="dropdown-item p-0 m-0" onsubmit="return confirmLogout();">
+                                            <button type="submit" class="btn btn-link w-100 text-start dropdown-item">Log out</button>
                                         </form>
                                     </li>
                                 }
@@ -81,8 +97,9 @@
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+    <div id="toast" class="toast"></div>
+    <div class="container mb-5">
+        <main role="main" class="pb-5">
             @RenderBody()
         </main>
     </div>
@@ -92,9 +109,12 @@
             &copy; 2025 - Jobber - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/site-lookingenhance.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

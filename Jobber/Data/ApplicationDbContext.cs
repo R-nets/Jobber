@@ -10,5 +10,13 @@ namespace Jobber.Data
             : base(options) { }
 
         public DbSet<Job> Jobs { get; set; } = null!;
+
+        public DbSet<JobFile> JobFiles { get; set; } = null!;
+
+        public DbSet<JobApplication> JobApplications { get; set; } = null!;
+
+        public DbSet<UserMessage> UserMessages { get; set; } = null!;
+
     }
+
 }

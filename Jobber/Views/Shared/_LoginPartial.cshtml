@@ -1,0 +1,65 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using Jobber.Models
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<ul class="navbar-nav">
+    @if (SignInManager.IsSignedIn(User))
+    {
+        <ul class="navbar-nav ms-auto">
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle text-dark" href="#" id="loginDropdown" role="button"
+                   data-bs-toggle="dropdown" aria-expanded="false">
+                    @if (User.Identity != null && User.Identity.IsAuthenticated)
+                    {
+                        @:Hi, @User.Identity.Name
+                    }
+                    else
+                    {
+                        @:Login
+                    }
+                </a>
+
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="loginDropdown">
+                    @if (User.Identity != null && User.Identity.IsAuthenticated)
+                    {
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Admin Panel</a></li>
+                        }
+                        <li>
+                            <a class="dropdown-item" asp-controller="Account" asp-action="EditProfile">Edit Profile</a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">Change Password</a>
+                        </li>
+                        <li>
+                            <!-- Logout -->
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="dropdown-item p-0 m-0" onsubmit="return confirmLogout();">
+                                <button type="submit" class="btn btn-link w-100 text-start dropdown-item">Log out</button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li>
+                            <a class="dropdown-item" asp-controller="Account" asp-action="Login">Login</a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" asp-controller="Account" asp-action="Register">Register</a>
+                        </li>
+                    }
+                </ul>
+            </li>
+        </ul>
+    }
+    else
+    {
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Login</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-controller="Account" asp-action="Register">Register</a>
+        </li>
+    }
+</ul>

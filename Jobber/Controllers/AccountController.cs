@@ -1,8 +1,10 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
+﻿using Jobber.Data;
 using Jobber.Models;
 using Jobber.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 
 namespace Jobber.Controllers
@@ -11,13 +13,16 @@ namespace Jobber.Controllers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _context;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext context)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _context = context;
         }
 
         // GET: /Account/Register
@@ -42,6 +47,12 @@ namespace Jobber.Controllers
                 var result = await _userManager.CreateAsync(user, model.Password);
                 if (result.Succeeded)
                 {
+                    // Assign the role
+                    if (!string.IsNullOrEmpty(model.Role))
+                    {
+                        await _userManager.AddToRoleAsync(user, model.Role);
+                    }
+
                     return RedirectToAction("Login", "Account");
                 }
 
@@ -64,24 +75,33 @@ namespace Jobber.Controllers
         [HttpPost]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var user = await _userManager.FindByNameAsync(model.UserName);
+
+            if (user == null)
             {
-                var user = await _userManager.FindByNameAsync(model.UserName);
-                if (user == null || !await _userManager.IsInRoleAsync(user, model.Role))
-                {
-                    ModelState.AddModelError(string.Empty, "Invalid username or role.");
-                    return View(model);
-                }
+                ModelState.AddModelError("UserName", "Username not found, please check your Username.");
+                return View(model);
+            }
 
-                var result = await _signInManager.PasswordSignInAsync(
-                    model.UserName, model.Password, model.RememberMe, lockoutOnFailure: false);
+            var result = await _signInManager.PasswordSignInAsync(
+                user, model.Password, model.RememberMe, lockoutOnFailure: false);
 
-                if (result.Succeeded)
-                {
+            if (result.Succeeded)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Contains("Admin"))
+                    return RedirectToAction("Index", "Admin");
+                else if (roles.Contains("HR"))
+                    return RedirectToAction("Dashboard", "HR");
+                else
                     return RedirectToAction("Index", "Home");
-                }
-
-                ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+            }
+            else
+            {
+                ModelState.AddModelError("Password", "Incorrect password, try again.");
             }
 
             return View(model);
@@ -185,6 +205,19 @@ namespace Jobber.Controllers
                 ModelState.AddModelError(string.Empty, error.Description);
 
             return View(model);
+        }
+
+        [Authorize]
+        public IActionResult Messages()
+        {
+            var userId = _userManager.GetUserId(User);
+            var messages = _context.UserMessages
+                .Include(m => m.Sender)
+                .Where(m => m.ReceiverId == userId)
+                .OrderByDescending(m => m.SentAt)
+                .ToList();
+
+            return View(messages);
         }
     }
 }

@@ -3,7 +3,15 @@
     ViewData["Title"] = "Job Listings";
 }
 
-<form asp-action="Search" method="get">
+@if (TempData["ApplySuccess"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["ApplySuccess"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<form action="/Jobs/Search" method="get">
     <select name="category" class="form-select">
         @foreach (var cat in ViewBag.Categories)
         {
@@ -15,9 +23,78 @@
 
 @foreach (var job in Model)
 {
-    <div class="card m-2 p-2">
+    <div class="card m-2 p-3 shadow-sm">
         <h3>@job.Title</h3>
-        <p>@job.Category</p>
-        <p>@job.Description</p>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="badge bg-secondary">@job.Category</span>
+            @if (job.Salary.HasValue)
+            {
+                <span class="badge bg-success">Salary: $@job.Salary.Value</span>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(job.ImagePath))
+        {
+            <img src="@job.ImagePath" class="img-fluid rounded mb-3" style="max-height: 180px;" />
+        }
+
+        @if (job.Files != null && job.Files.Any())
+        {
+            @foreach (var file in job.Files)
+            {
+                var ext = System.IO.Path.GetExtension(file.FilePath).ToLower();
+                if (ext == ".pdf")
+                {
+                    <div class="doc-preview mb-3">
+                        <iframe src="@file.FilePath" title="Uploaded Document" class="w-100 h-100 border rounded"></iframe>
+                    </div>
+                }
+                else if (file.FileType == "image")
+                {
+                    <img src="@file.FilePath" class="img-fluid rounded shadow-sm mb-3" style="max-height: 200px;" alt="Photo" />
+                }
+                else
+                {
+                    <p>
+                        <a href="@file.FilePath" target="_blank" class="btn btn-outline-secondary mb-3">View File</a>
+                    </p>
+                }
+            }
+        }
+
+        <div class="job-description mt-2 mb-3">
+            <p><strong>Category:</strong> @job.Category</p>
+            <p>@job.CareerAspects</p>
+            <p>@job.Description</p>
+            <p><strong>Salary:</strong> $@job.Salary</p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-2 mt-3">
+            @if (User.Identity != null && User.Identity.IsAuthenticated)
+            {
+                <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#applyForm-@job.Id">
+                    Apply
+                </button>
+            }
+            else
+            {
+                <a href="/Account/Login" class="btn btn-outline-primary" onclick="return alert('Please login to apply for a job.');">
+                    Apply
+                </a>
+            }
+
+        </div>
+
+        <div class="collapse" id="applyForm-@job.Id">
+            <form asp-controller="Jobs" asp-action="Apply" method="post" enctype="multipart/form-data" class="mt-3 border-top pt-3">
+                <input type="hidden" name="jobId" value="@job.Id" />
+                <textarea name="description" class="form-control mb-2" placeholder="Brief description" required></textarea>
+                <input type="file" name="resumeFile" class="form-control mb-2" required />
+                <button type="submit" class="btn btn-outline-success">Submit Application</button>
+            </form>
+        </div>
+
+
     </div>
 }

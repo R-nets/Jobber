@@ -28,9 +28,10 @@ namespace Jobber.ViewModels
 
     public class LoginViewModel
     {
-        [Required]
-        [Display(Name = "Login As")]
-        public string Role { get; set; } = string.Empty;
+        //[Required]
+        //[Display(Name = "Login As")]
+        //public string Role { get; set; } = string.Empty;
+        
         [Required]
         public string UserName { get; set; } = string.Empty;
 

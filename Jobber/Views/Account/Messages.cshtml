@@ -1,0 +1,16 @@
+﻿@model IEnumerable<Jobber.Models.UserMessage>
+
+<div class="alert alert-info mt-1 p-2">
+    <h2>Your Messages</h2>
+</div>
+@foreach (var msg in Model)
+{
+    <div class="card mb-3 shadow-sm p-3">
+        <strong>From:</strong> @(msg.Sender?.UserName ?? "Unknown") <br />
+        <br />
+        <strong>Message:</strong>
+        <p>@msg.MessageText</p>
+        <p><em>@msg.SentAt.ToString("g")</em></p>
+    </div>
+
+}

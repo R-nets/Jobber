@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
-namespace Jobber.Views.Home
+namespace Jobber.Views.Jobs
 {
-    public class SearchModel : PageModel
+    public class ApplicantsModel : PageModel
     {
         public void OnGet()
         {

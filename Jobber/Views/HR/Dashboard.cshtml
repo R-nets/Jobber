@@ -1,0 +1,76 @@
+﻿@model IEnumerable<Jobber.Models.Job>
+
+@{
+    ViewData["Title"] = "HR Dashboard";
+}
+
+<div class="alert alert-info mt-1 p-2">
+    <h2>HR - Dashboard</h2>
+</div>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+
+@foreach (var job in Model)
+{
+    <div class="card p-3 mb-3 shadow-sm">
+        <h4>@job.Title</h4>
+        <p><strong>Category:</strong> @job.Category</p>
+        <p><strong>Career Aspects:</strong> @job.CareerAspects</p>
+        <p><strong>Description:</strong> @job.Description</p>
+        <p><strong>Salary:</strong> $@job.Salary</p>
+
+        @if (!string.IsNullOrEmpty(job.ImagePath))
+        {
+            <p><strong>Image:</strong></p>
+            <img src="@job.ImagePath" class="img-fluid rounded mb-2" style="max-height: 200px;" />
+        }
+
+        @if (!string.IsNullOrEmpty(job.DocumentPath))
+        {
+            var ext = System.IO.Path.GetExtension(job.DocumentPath).ToLower();
+            if (ext == ".pdf")
+            {
+                <div class="doc-preview mb-3">
+                    <iframe src="@job.DocumentPath" title="Document Preview" class="w-100 h-100 border rounded" style="height: 400px;"></iframe>
+                </div>
+            }
+            else
+            {
+                <p>
+                    <a href="@job.DocumentPath" target="_blank" class="btn btn-outline-primary">View Document</a>
+                </p>
+            }
+        }
+
+        @if (job.Files != null && job.Files.Any())
+        {
+            <p><strong>Additional Files:</strong></p>
+            <div class="row g-2">
+                @foreach (var file in job.Files)
+                {
+                    <div class="col-md-6">
+                        @if (file.FileType == "image")
+                        {
+                            <img src="@file.FilePath" class="img-fluid rounded shadow-sm mb-2" alt="Photo" style="max-height: 200px;" />
+                        }
+                        else if (file.FileType == "document")
+                        {
+                            <iframe src="@file.FilePath" class="job-doc"></iframe>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="mt-2">
+            <a asp-controller="Jobs" asp-action="Edit" asp-route-id="@job.Id" class="btn btn-warning">Edit</a>
+            <form asp-controller="HR" asp-action="Delete" method="post" onsubmit="return confirm('Delete this job?');">
+                <input type="hidden" name="id" value="@job.Id" />
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+}

@@ -1,0 +1,126 @@
+﻿@model IEnumerable<Jobber.Models.Job>
+@{
+    ViewData["Title"] = "Searched Result(s)";
+}
+
+@if (TempData["ApplySuccess"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["ApplySuccess"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="translucent-container">
+
+    <h2>Search results</h2>
+
+    <form action="/Jobs/Search" method="get">
+        <select name="category" class="form-select">
+            @foreach (var cat in ViewBag.Categories)
+            {
+                <option value="@cat">@cat</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Search</button>
+    </form>
+
+    @if (User.IsInRole("Admin") || User.IsInRole("HR"))
+    {
+        <a asp-controller="Jobs" asp-action="Create" class="btn btn-success mb-3">Add Job</a>
+    }
+
+    @foreach (var job in Model)
+    {
+        <div class="card m-3 p-4 shadow fade-in">
+            <h3 class="fw-bold text-primary">@job.Title</h3>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-secondary">@job.Category</span>
+                @if (job.Salary.HasValue)
+                {
+                    <span class="badge bg-success">Salary: $@job.Salary.Value</span>
+                }
+            </div>
+
+            <!-- for image preview -->
+            @if (!string.IsNullOrEmpty(job.ImagePath))
+            {
+                <img src="@job.ImagePath" class="img-fluid rounded mb-3" style="max-height: 180px;" />
+            }
+
+            <!-- for documents preview -->
+            @if (job.Files != null && job.Files.Any())
+            {
+                @foreach (var file in job.Files)
+                {
+                    var ext = System.IO.Path.GetExtension(file.FilePath).ToLower();
+                    if (ext == ".pdf")
+                    {
+                        <div class="doc-preview mb-3">
+                            <iframe src="@file.FilePath" title="Uploaded Document" class="w-100 h-100 border rounded"></iframe>
+                        </div>
+                    }
+                    else if (file.FileType == "image")
+                    {
+                        <img src="@file.FilePath" class="img-fluid rounded shadow-sm mb-3" style="max-height: 200px;" alt="Photo" />
+                    }
+                    else
+                    {
+                        <p>
+                            <a href="@file.FilePath" target="_blank" class="btn btn-outline-secondary mb-3">View File</a>
+                        </p>
+                    }
+                }
+            }
+
+            <!-- Job details -->
+            <div class="job-description mt-2 mt-3">
+                <p><strong>Category:</strong> @job.Category</p>
+                <p>@job.CareerAspects</p>
+                <p>@job.Description</p>
+                <p><strong>Salary:</strong> $@job.Salary</p>
+            </div>
+
+            <!-- Authority -->
+            <div class="d-flex flex-wrap gap-2 mb-2 mt-3">
+                @if (User.IsInRole("HR"))
+                {
+                    <a asp-controller="Jobs" asp-action="Applicants" asp-route-id="@job.Id" class="btn btn-info">View Applicants</a>
+                }
+
+                @if (User.IsInRole("Admin"))
+                {
+                    <form asp-controller="Jobs" asp-action="Delete" method="post" onsubmit="return confirm('Are you sure you want to delete this job?');" class="d-inline">
+                        <input type="hidden" name="id" value="@job.Id" />
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                }
+
+                @if (User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#applyForm-@job.Id">
+                        Apply
+                    </button>
+                }
+                else
+                {
+                    <a href="/Account/Login" class="btn btn-outline-primary" onclick="return alert('Please login to apply for a job.');">
+                        Apply
+                    </a>
+                }
+
+            </div>
+
+            <div class="collapse" id="applyForm-@job.Id">
+                <form asp-controller="Jobs" asp-action="Apply" method="post" enctype="multipart/form-data" class="mt-3 border-top pt-3">
+                    <input type="hidden" name="jobId" value="@job.Id" />
+                    <textarea name="description" class="form-control mb-2" placeholder="Brief description" required></textarea>
+                    <input type="file" name="resumeFile" class="form-control mb-2" required />
+                    <button type="submit" class="btn btn-outline-success">Submit Application</button>
+                </form>
+            </div>
+
+        </div>
+    }
+</div>

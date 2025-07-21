@@ -1,0 +1,245 @@
+﻿using Jobber.Data;
+using Jobber.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Jobber.Controllers
+{
+    public class JobsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IWebHostEnvironment _env;
+
+        public JobsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IWebHostEnvironment env)
+        {
+            _context = context;
+            _userManager = userManager;
+            _env = env;
+        }
+
+        private List<string> GetStaticCategories()
+        {
+            return new List<string>
+            {
+                "All", "Healthcare", "Engineering", "IT", "Education", "Legal", "Management", "Finance",
+                "Human Resources", "Marketing", "Sales", "Construction", "Manufacturing", "Transportation",
+                "Design", "Media", "Entertainment", "Advertising", "Administration", "Customer Service",
+                "Facilities Maintenance", "Food & Beverage", "Tourism Travel", "Retail", "Government",
+                "Nonprofit", "Military Defense"
+            };
+        }
+
+        public IActionResult Search(string category)
+        {
+            var results = string.IsNullOrEmpty(category) || category == "All"
+                ? _context.Jobs.Include(j => j.Files).ToList()
+                : _context.Jobs.Where(j => j.Category == category).Include(j => j.Files).ToList();
+
+            ViewBag.Categories = GetStaticCategories();
+            return View("Search", results);
+        }
+
+        [Authorize(Roles = "Admin,HR")]
+        [HttpGet]
+        public IActionResult Create()
+        {
+            ViewBag.Categories = new SelectList(GetStaticCategories());
+            return View();
+        }
+
+        [Authorize(Roles = "Admin,HR")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var job = await _context.Jobs.FindAsync(id);
+            if (job == null)
+                return NotFound();
+
+            _context.Jobs.Remove(job);
+            await _context.SaveChangesAsync();
+            return RedirectToAction("Search");
+        }
+
+
+        [Authorize(Roles = "HR")]
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var job = await _context.Jobs.Include(j => j.Files).FirstOrDefaultAsync(j => j.Id == id);
+            if (job == null || job.CreatedById != _userManager.GetUserId(User))
+                return NotFound();
+
+            ViewBag.Categories = new SelectList(GetStaticCategories(), job.Category);
+            return View("~/Views/Jobs/Edit.cshtml", job);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Job job, List<IFormFile> UploadedFiles)
+        {
+            if (ModelState.IsValid)
+            {
+                job.CreatedById = _userManager.GetUserId(User);
+                _context.Jobs.Add(job);
+                await _context.SaveChangesAsync();
+
+                if (UploadedFiles != null && UploadedFiles.Count > 0)
+                {
+                    var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
+                    if (!Directory.Exists(uploadsFolder))
+                        Directory.CreateDirectory(uploadsFolder);
+
+                    foreach (var file in UploadedFiles)
+                    {
+                        var ext = Path.GetExtension(file.FileName).ToLower();
+                        string type = (ext == ".jpg" || ext == ".png" || ext == ".jpeg") ? "image" : "document";
+
+                        var fileName = $"{Guid.NewGuid()}{ext}";
+                        var path = Path.Combine(uploadsFolder, fileName);
+
+                        using (var stream = new FileStream(path, FileMode.Create))
+                        {
+                            await file.CopyToAsync(stream);
+                        }
+
+                        var jobFile = new JobFile
+                        {
+                            FilePath = "/uploads/" + fileName,
+                            FileType = type,
+                            JobId = job.Id
+                        };
+                        _context.Add(jobFile);
+                    }
+
+                    await _context.SaveChangesAsync();
+                }
+
+                return RedirectToAction("Dashboard", "HR");
+            }
+
+            ViewBag.Categories = new SelectList(GetStaticCategories(), job.Category);
+            return View(job);
+        }
+
+        [Authorize(Roles = "JobSeeker, HR, Admin")]
+        [HttpPost]
+        public async Task<IActionResult> Apply(int jobId, string description, IFormFile resumeFile)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null || resumeFile == null || resumeFile.Length == 0)
+                return BadRequest();
+
+            var uploads = Path.Combine(_env.WebRootPath, "resumes");
+            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
+            var fileName = Guid.NewGuid() + Path.GetExtension(resumeFile.FileName);
+            var filePath = Path.Combine(uploads, fileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await resumeFile.CopyToAsync(stream);
+            }
+
+            var application = new JobApplication
+            {
+                JobId = jobId,
+                UserId = user.Id,
+                ResumePath = "/resumes/" + fileName,
+                Description = description
+            };
+
+            _context.JobApplications.Add(application);
+            await _context.SaveChangesAsync();
+
+            TempData["ApplySuccess"] = "Your application has been submitted successfully.";
+            return RedirectToAction("Index", "Home");
+        }
+
+        [Authorize(Roles = "HR")]
+        public IActionResult Applicants(int id)
+        {
+            var applications = _context.JobApplications
+                .Where(a => a.JobId == id)
+                .Include(a => a.User)
+                .ToList();
+            return View(applications);
+        }
+
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(Job job, List<IFormFile> UploadedFiles)
+        {
+            if (!ModelState.IsValid)
+            {
+                ViewBag.Categories = new SelectList(GetStaticCategories(), job.Category);
+                return View("~/Views/Jobs/Edit.cshtml", job);
+            }
+
+            var existingJob = await _context.Jobs.Include(j => j.Files).FirstOrDefaultAsync(j => j.Id == job.Id);
+            if (existingJob == null || existingJob.CreatedById != _userManager.GetUserId(User))
+                return NotFound();
+
+            existingJob.Title = job.Title;
+            existingJob.Category = job.Category;
+            existingJob.Description = job.Description;
+            existingJob.CareerAspects = job.CareerAspects;
+            existingJob.Salary = job.Salary;
+
+            if (UploadedFiles != null && UploadedFiles.Count > 0)
+            {
+                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads");
+                if (!Directory.Exists(uploadsFolder))
+                    Directory.CreateDirectory(uploadsFolder);
+
+                foreach (var file in UploadedFiles)
+                {
+                    var ext = Path.GetExtension(file.FileName).ToLower();
+                    string type = (ext == ".jpg" || ext == ".png" || ext == ".jpeg") ? "image" : "document";
+
+                    var fileName = $"{Guid.NewGuid()}{ext}";
+                    var path = Path.Combine(uploadsFolder, fileName);
+
+                    using (var stream = new FileStream(path, FileMode.Create))
+                    {
+                        await file.CopyToAsync(stream);
+                    }
+
+                    var jobFile = new JobFile
+                    {
+                        FilePath = "/uploads/" + fileName,
+                        FileType = type,
+                        JobId = job.Id
+                    };
+                    _context.JobFiles.Add(jobFile);
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["Message"] = "Job updated successfully!";
+            return RedirectToAction("Dashboard", "HR");
+        }
+
+        [Authorize(Roles = "HR")]
+        [HttpPost]
+        public async Task<IActionResult> DeleteFile(int fileId, int jobId)
+        {
+            var file = await _context.JobFiles.FindAsync(fileId);
+            if (file != null)
+            {
+                _context.JobFiles.Remove(file);
+                await _context.SaveChangesAsync();
+            }
+            return RedirectToAction("Edit", new { id = jobId });
+        }
+    }
+}

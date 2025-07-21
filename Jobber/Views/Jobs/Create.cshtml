@@ -1,0 +1,67 @@
+﻿@model Jobber.Models.Job
+@{
+    ViewData["Title"] = "Create Job";
+    var categories = ViewBag.Categories as SelectList ?? new SelectList(new List<string>());
+}
+
+<div class="alert alert-info mt-1 p-2">
+    <h2>Create Job</h2>
+</div>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+
+<div class="translucent-container">
+    <form asp-action="Create" asp-controller="Jobs" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Category" class="form-label"></label>
+            <select asp-for="Category" class="form-select" asp-items="categories">
+                <option value="">-- Select Category --</option>
+            </select>
+            <span asp-validation-for="Category" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="CareerAspects" class="form-label"></label>
+            <textarea asp-for="CareerAspects" class="form-control" rows="3"
+                      placeholder="Please include daily main task(s) in this job"></textarea>
+            <span asp-validation-for="CareerAspects" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="5"
+                      placeholder="Please include the HR's contact (Phone Number or Work E-mail)."></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Salary" class="form-label"></label>
+            <input asp-for="Salary" class="form-control" type="number" step="0.01" />
+            <span asp-validation-for="Salary" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Upload Files</label>
+            <input type="file" name="UploadedFiles" multiple class="form-control" />
+            <small class="form-text text-muted">Upload PNG, JPG, PDF, DOCX (optional)</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-3">Create Job</button>
+        <a asp-action="Dashboard" asp-controller="HR" class="btn btn-secondary ms-2 mt-3">Cancel</a>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
