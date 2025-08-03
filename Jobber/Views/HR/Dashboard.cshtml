@@ -66,11 +66,19 @@
         }
 
         <div class="mt-2">
+            @if (User.IsInRole("HR"))
+            {
+                <a asp-controller="Jobs" asp-action="Applicants" asp-route-id="@job.Id" class="btn btn-info ms-2">View Applicants</a>
+                <form asp-action="CleanOldApplications" asp-controller="Jobs" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Clean Outdated Applicants</button>
+                </form>
+            }
             <a asp-controller="Jobs" asp-action="Edit" asp-route-id="@job.Id" class="btn btn-warning">Edit</a>
             <form asp-controller="HR" asp-action="Delete" method="post" onsubmit="return confirm('Delete this job?');">
                 <input type="hidden" name="id" value="@job.Id" />
                 <button type="submit" class="btn btn-danger">Delete</button>
             </form>
+            
         </div>
     </div>
 }

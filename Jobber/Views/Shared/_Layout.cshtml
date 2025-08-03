@@ -104,11 +104,34 @@
         </main>
     </div>
 
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                showToast("@TempData["SuccessMessage"]");
+            });
+        </script>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                showToast("@TempData["ErrorMessage"]", "error");
+            });
+        </script>
+    }
+
     <footer class="border-top footer text-muted">
         <div class="container">
             &copy; 2025 - Jobber - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
+    <!-- Scroll to Top -->
+    <button id="scrollTopBtn" class="btn btn-primary position-fixed bottom-0 end-0 m-4 d-none" style="z-index: 1050;">
+        ↑ Top
+    </button>
+
     <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
     <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -116,5 +139,22 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/site-lookingenhance.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    <script>
+        const scrollBtn = document.getElementById("scrollTopBtn");
+
+        window.onscroll = function () {
+            if (document.body.scrollTop > 100 || document.documentElement.scrollTop > 100) {
+                scrollBtn.classList.remove("d-none");
+            } else {
+                scrollBtn.classList.add("d-none");
+            }
+        };
+
+        scrollBtn.addEventListener("click", function () {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+    </script>
 </body>
 </html>

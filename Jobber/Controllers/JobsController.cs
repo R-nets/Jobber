@@ -1,15 +1,17 @@
 ﻿using Jobber.Data;
 using Jobber.Models;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using X.PagedList;
+using X.PagedList.Extensions;
 
 namespace Jobber.Controllers
 {
@@ -38,14 +40,25 @@ namespace Jobber.Controllers
             };
         }
 
-        public IActionResult Search(string category)
+        // GET: Jobs
+        public IActionResult Search(string category, int? page)
         {
-            var results = string.IsNullOrEmpty(category) || category == "All"
-                ? _context.Jobs.Include(j => j.Files).ToList()
-                : _context.Jobs.Where(j => j.Category == category).Include(j => j.Files).ToList();
+            int pageSize = 5;
+            int pageNumber = page ?? 1;
+
+            var query = _context.Jobs.Include(j => j.Files).AsQueryable();
+
+            if (!string.IsNullOrEmpty(category) && category != "All")
+            {
+                query = query.Where(j => j.Category == category);
+            }
+
+            var pagedJobs = query.OrderByDescending(j => j.Id).ToPagedList(pageNumber, pageSize);
 
             ViewBag.Categories = GetStaticCategories();
-            return View("Search", results);
+            ViewBag.SelectedCategory = category;
+
+            return View("Search", pagedJobs);
         }
 
         [Authorize(Roles = "Admin,HR")]
@@ -56,6 +69,7 @@ namespace Jobber.Controllers
             return View();
         }
 
+        // POST: Jobs/Delete
         [Authorize(Roles = "Admin,HR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -70,7 +84,7 @@ namespace Jobber.Controllers
             return RedirectToAction("Search");
         }
 
-
+        // GET: Jobs/Edit
         [Authorize(Roles = "HR")]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
@@ -83,6 +97,7 @@ namespace Jobber.Controllers
             return View("~/Views/Jobs/Edit.cshtml", job);
         }
 
+        // POST: Jobs/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Job job, List<IFormFile> UploadedFiles)
@@ -131,6 +146,7 @@ namespace Jobber.Controllers
             return View(job);
         }
 
+        // POST: Jobs/Apply
         [Authorize(Roles = "JobSeeker, HR, Admin")]
         [HttpPost]
         public async Task<IActionResult> Apply(int jobId, string description, IFormFile resumeFile)
@@ -164,17 +180,82 @@ namespace Jobber.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        // GET: Jobs/Applicants/
         [Authorize(Roles = "HR")]
-        public IActionResult Applicants(int id)
+        public IActionResult Applicants(int id, int? page)
         {
-            var applications = _context.JobApplications
+            int pageSize = 5;
+            int pageNumber = page ?? 1;
+
+            var allApplications = _context.JobApplications
                 .Where(a => a.JobId == id)
                 .Include(a => a.User)
-                .ToList();
-            return View(applications);
+                .OrderByDescending(a => a.SubmittedAt);
+
+            var pagedApps = allApplications.ToPagedList(pageNumber, pageSize);
+
+            var newCount = allApplications.Count(a => !a.IsViewed);
+            var staleCount = allApplications.Count(a => a.SubmittedAt < DateTime.Now.AddDays(-7));
+
+            ViewBag.NewApplicants = newCount;
+            ViewBag.StaleApplicants = staleCount;
+            ViewBag.JobId = id;
+
+            return View(pagedApps);
         }
 
+        [Authorize(Roles = "HR")]
+        [HttpPost]
+        public async Task<IActionResult> MarkAsViewed(int id)
+        {
+            var application = await _context.JobApplications.FindAsync(id);
+            if (application != null)
+            {
+                application.IsViewed = true;
+                await _context.SaveChangesAsync();
+            }
+            return RedirectToAction("Applicants", new { id = application?.JobId });
+        }
 
+        [Authorize(Roles = "HR")]
+        [HttpPost]
+        public async Task<IActionResult> DeleteApplication(int id)
+        {
+            var application = await _context.JobApplications.FindAsync(id);
+            if (application != null)
+            {
+                int jobId = application.JobId;
+                _context.JobApplications.Remove(application);
+                await _context.SaveChangesAsync();
+                return RedirectToAction("Applicants", new { id = jobId });
+            }
+            return NotFound();
+        }
+
+        [Authorize(Roles = "HR,Admin")]
+        [HttpPost]
+        public async Task<IActionResult> CleanOldApplications()
+        {
+            var threshold = DateTime.Now.AddDays(-7);
+            var outdatedApps = _context.JobApplications
+                .Where(a => a.SubmittedAt < threshold)
+                .ToList();
+
+            if (outdatedApps.Any())
+            {
+                _context.JobApplications.RemoveRange(outdatedApps);
+                await _context.SaveChangesAsync();
+                TempData["Message"] = $"{outdatedApps.Count} outdated application(s) deleted.";
+            }
+            else
+            {
+                TempData["Message"] = "No outdated applications to delete.";
+            }
+
+            return RedirectToAction("Dashboard", "HR");
+        }
+
+        // POST: Jobs/Edit
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Job job, List<IFormFile> UploadedFiles)
@@ -240,6 +321,20 @@ namespace Jobber.Controllers
                 await _context.SaveChangesAsync();
             }
             return RedirectToAction("Edit", new { id = jobId });
+        }
+
+        public IActionResult Index(int? page)
+        {
+            int pageSize = 6;
+            int pageNumber = page ?? 1;
+
+            var jobs = _context.Jobs
+                .Include(j => j.Files)
+                .OrderByDescending(j => j.Id)
+                .ToPagedList(pageNumber, pageSize);
+
+            ViewBag.Categories = GetStaticCategories();
+            return View(jobs);
         }
     }
 }

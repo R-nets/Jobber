@@ -1,13 +1,15 @@
 ﻿using Jobber.Data;
 using Jobber.Models;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
-using System.IO;
+using X.PagedList;
+using X.PagedList.Extensions;
 
 public class HomeController : Controller
 {
@@ -33,11 +35,15 @@ public class HomeController : Controller
     }
 
     // Home page
-    public IActionResult Index()
+    public IActionResult Index(int? page)
     {
+        int pageSize = 5;
+        int pageNumber = page ?? 1;
+
         var jobs = _context.Jobs
             .Include(j => j.Files)
-            .ToList();
+            .OrderByDescending(j => j.Id) 
+            .ToPagedList(pageNumber, pageSize);
 
         ViewBag.Categories = GetStaticCategories();
         return View(jobs);

@@ -26,10 +26,27 @@ namespace Jobber.Controllers
         public async Task<IActionResult> Dashboard()
         {
             var userId = _userManager.GetUserId(User);
+
             var jobs = await _context.Jobs
                 .Where(j => j.CreatedById == userId)
                 .Include(j => j.Files)
+                .Include(j => j.Applications)
+                .ThenInclude(a => a.User)
                 .ToListAsync();
+
+            var newApplicants = jobs.SelectMany(j => j.Applications)
+                .Where(a => !a.IsViewed).ToList();
+
+            var outdatedApplicants = jobs.SelectMany(j => j.Applications)
+                .Where(a => a.SubmittedAt < DateTime.Now.AddDays(-1)).ToList();
+
+            TempData["NewApplicantReminder"] = newApplicants.Any()
+                ? $"You have {newApplicants.Count} new applicant(s) not yet viewed."
+                : null;
+
+            TempData["OldApplicantReminder"] = outdatedApplicants.Any()
+                ? $"There are {outdatedApplicants.Count} applicant(s) over 1 day old."
+                : null;
 
             return View(jobs);
         }

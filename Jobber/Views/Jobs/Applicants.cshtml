@@ -1,4 +1,7 @@
-﻿@model IEnumerable<JobApplication>
+﻿@model X.PagedList.IPagedList<JobApplication>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@using System
 
 <h2 class="alert alert-info mt-1 p-2">Applicants</h2>
 
@@ -8,13 +11,18 @@
 }
 else
 {
-    @foreach (var app in Model)
+    foreach (var app in Model)
     {
-        <div class="card mb-4 shadow-sm p-3 fade-in">
-            <div class="d-flex justify-content-between align-items-center">
-                <h5 class="mb-2">@app.User.UserName</h5>
+        <div class="card mb-4 shadow-sm p-3 fade-in border @((app.IsViewed ? "border-success" : "border-warning"))">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0 text-dark">@app.User.UserName</h5>
                 <span class="text-muted small">@app.SubmittedAt.ToString("g")</span>
             </div>
+
+            @if (app.IsViewed)
+            {
+                <span class="badge bg-success mb-2">Viewed</span>
+            }
 
             <ul class="list-unstyled mb-3">
                 <li><strong>Email:</strong> @app.User.Email</li>
@@ -22,9 +30,71 @@ else
                 <li><strong>Description:</strong> @app.Description</li>
             </ul>
 
-            <a href="@app.ResumePath" target="_blank" class="btn btn-outline-primary">
+            <a href="@app.ResumePath" target="_blank" class="btn btn-outline-primary btn-sm mb-2">
                 View Resume
             </a>
+
+            <div class="mt-2">
+                @if (!app.IsViewed)
+                {
+                    <form asp-action="MarkAsViewed" asp-controller="Jobs" method="post" class="d-inline">
+                        <input type="hidden" name="id" value="@app.Id" />
+                        <button type="submit" class="btn btn-success btn-sm">Mark as Viewed</button>
+                    </form>
+                }
+
+                @if (app.SubmittedAt < DateTime.Now.AddDays(-0))
+                {
+                    <form asp-action="DeleteApplication" asp-controller="Jobs" method="post" class="d-inline ms-2"
+                          onsubmit="return confirm('Are you sure you want to delete this outdated application?');">
+                        <input type="hidden" name="id" value="@app.Id" />
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                }
+            </div>
         </div>
     }
 }
+
+<div class="d-flex justify-content-center mt-4">
+    @Html.PagedListPager(Model, page => Url.Action("Applicants", new { id = ViewBag.JobId, page }),
+    new PagedListRenderOptions
+    {
+        DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+        DisplayLinkToNextPage = PagedListDisplayMode.Always,
+        DisplayLinkToFirstPage = PagedListDisplayMode.Never,
+        DisplayLinkToLastPage = PagedListDisplayMode.Never,
+        MaximumPageNumbersToDisplay = 5,
+        UlElementClasses = new[] { "pagination" },
+        LiElementClasses = new[] { "page-item" },
+        PageClasses = new[] { "page-link" }
+    })
+</div>
+
+<div id="hrToast" class="toast position-fixed bottom-0 end-0 m-4" role="alert" data-bs-delay="10000">
+    <div class="toast-body" id="toastMessage"></div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+            const newApplicants = parseInt('@ViewBag.NewApplicants' || '0');
+            const staleApplicants = parseInt('@ViewBag.StaleApplicants' || '0');
+
+            if (newApplicants > 0 || staleApplicants > 0) {
+                const toastEl = document.getElementById("hrToast");
+                const toastBody = document.getElementById("toastMessage");
+
+                if (newApplicants > 0 && staleApplicants > 0) {
+                    toastBody.innerText = `You have ${newApplicants} new and ${staleApplicants} pending (7+ days) applications.`;
+                } else if (newApplicants > 0) {
+                    toastBody.innerText = `You have ${newApplicants} new applicants.`;
+                } else if (staleApplicants > 0) {
+                    toastBody.innerText = `⚠You have ${staleApplicants} outdated applicants (7+ days).`;
+                }
+
+                const toast = new bootstrap.Toast(toastEl);
+                toast.show();
+            }
+        });
+</script>
+

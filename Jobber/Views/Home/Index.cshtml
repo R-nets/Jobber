@@ -1,4 +1,6 @@
-﻿@model IEnumerable<Jobber.Models.Job>
+﻿@model X.PagedList.IPagedList<Jobber.Models.Job>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
 @{
     ViewData["Title"] = "Job Listings";
 }
@@ -95,6 +97,15 @@
             </form>
         </div>
 
-
     </div>
+
 }
+
+@Html.PagedListPager(Model, page => Url.Action("Index", new { page }),
+new PagedListRenderOptions
+{
+    Display = PagedListDisplayMode.IfNeeded,
+    MaximumPageNumbersToDisplay = 5,
+    LiElementClasses = new[] { "page-item" },
+    PageClasses = new[] { "page-link" }
+})

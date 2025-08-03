@@ -1,4 +1,6 @@
-﻿@model IEnumerable<Jobber.Models.Job>
+﻿@model X.PagedList.IPagedList<Jobber.Models.Job>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
 @{
     ViewData["Title"] = "Searched Result(s)";
 }
@@ -84,11 +86,6 @@
 
             <!-- Authority -->
             <div class="d-flex flex-wrap gap-2 mb-2 mt-3">
-                @if (User.IsInRole("HR"))
-                {
-                    <a asp-controller="Jobs" asp-action="Applicants" asp-route-id="@job.Id" class="btn btn-info">View Applicants</a>
-                }
-
                 @if (User.IsInRole("Admin"))
                 {
                     <form asp-controller="Jobs" asp-action="Delete" method="post" onsubmit="return confirm('Are you sure you want to delete this job?');" class="d-inline">
@@ -123,4 +120,20 @@
 
         </div>
     }
+</div>
+
+
+<div class="d-flex justify-content-center mt-4">
+    @Html.PagedListPager(Model, page => Url.Action("Search", new { page, category = ViewBag.SelectedCategory }),
+    new PagedListRenderOptions
+    {
+        DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+        DisplayLinkToNextPage = PagedListDisplayMode.Always,
+        DisplayLinkToFirstPage = PagedListDisplayMode.Never,
+        DisplayLinkToLastPage = PagedListDisplayMode.Never,
+        MaximumPageNumbersToDisplay = 5,
+        UlElementClasses = new[] { "pagination" },
+        LiElementClasses = new[] { "page-item" },
+        PageClasses = new[] { "page-link" }
+    })
 </div>
