@@ -40,11 +40,11 @@ namespace Jobber.Controllers
             var outdatedApplicants = jobs.SelectMany(j => j.Applications)
                 .Where(a => a.SubmittedAt < DateTime.Now.AddDays(-1)).ToList();
 
-            TempData["NewApplicantReminder"] = newApplicants.Any()
+            TempData["NewApplicantReminder"] = newApplicants.Count > 0
                 ? $"You have {newApplicants.Count} new applicant(s) not yet viewed."
                 : null;
 
-            TempData["OldApplicantReminder"] = outdatedApplicants.Any()
+            TempData["OldApplicantReminder"] = outdatedApplicants.Count > 0
                 ? $"There are {outdatedApplicants.Count} applicant(s) over 1 day old."
                 : null;
 

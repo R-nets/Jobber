@@ -30,9 +30,21 @@ else
                 <li><strong>Description:</strong> @app.Description</li>
             </ul>
 
-            <a href="@app.ResumePath" target="_blank" class="btn btn-outline-primary btn-sm mb-2">
-                View Resume
-            </a>
+            @if (app.ResumeData != null && app.ResumeMimeType != null)
+            {
+                <div class="col-md-6">
+                    @if (app.ResumeMimeType == "application/pdf")
+                    {
+                        <iframe src="data:application/pdf;base64,@Convert.ToBase64String(app.ResumeData)"
+                                class="job-doc border rounded w-100" style="height: 300px;"></iframe>
+                    }
+                    else
+                    {
+                        <a href="data:@app.ResumeMimeType;base64,@Convert.ToBase64String(app.ResumeData)"
+                           download class="btn btn-outline-secondary mb-2">Download Resume</a>
+                    }
+                </div>
+            }
 
             <div class="mt-2">
                 @if (!app.IsViewed)

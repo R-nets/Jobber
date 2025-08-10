@@ -15,20 +15,17 @@ using X.PagedList.Extensions;
 
 namespace Jobber.Controllers
 {
-    public class JobsController : Controller
+    public class JobsController(
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        IWebHostEnvironment env
+    ) : Controller
     {
-        private readonly ApplicationDbContext _context;
-        private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IWebHostEnvironment _env;
+        private readonly ApplicationDbContext _context = context;
+        private readonly UserManager<ApplicationUser> _userManager = userManager;
+        private readonly IWebHostEnvironment _env = env;
 
-        public JobsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IWebHostEnvironment env)
-        {
-            _context = context;
-            _userManager = userManager;
-            _env = env;
-        }
-
-        private List<string> GetStaticCategories()
+        private static List<string> GetStaticCategories()
         {
             return new List<string>
             {
@@ -46,14 +43,17 @@ namespace Jobber.Controllers
             int pageSize = 5;
             int pageNumber = page ?? 1;
 
-            var query = _context.Jobs.Include(j => j.Files).AsQueryable();
+            var query = _context.Jobs
+                .Include(j => j.Files)
+                .AsQueryable();
 
             if (!string.IsNullOrEmpty(category) && category != "All")
             {
                 query = query.Where(j => j.Category == category);
             }
 
-            var pagedJobs = query.OrderByDescending(j => j.Id).ToPagedList(pageNumber, pageSize);
+            var pagedJobs = query.OrderByDescending(j => j.CreatedAt)
+                .ToPagedList(pageNumber, pageSize);
 
             ViewBag.Categories = GetStaticCategories();
             ViewBag.SelectedCategory = category;
@@ -100,50 +100,57 @@ namespace Jobber.Controllers
         // POST: Jobs/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Job job, List<IFormFile> UploadedFiles)
+        public async Task<IActionResult> Create(Job job, IFormFile? imageFile, IFormFile? documentFile)
         {
             if (ModelState.IsValid)
             {
                 job.CreatedById = _userManager.GetUserId(User);
-                _context.Jobs.Add(job);
-                await _context.SaveChangesAsync();
+                job.CreatedAt = DateTime.Now;
 
-                if (UploadedFiles != null && UploadedFiles.Count > 0)
+                if (imageFile != null && imageFile.Length > 0)
                 {
-                    var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
-                    if (!Directory.Exists(uploadsFolder))
-                        Directory.CreateDirectory(uploadsFolder);
-
-                    foreach (var file in UploadedFiles)
-                    {
-                        var ext = Path.GetExtension(file.FileName).ToLower();
-                        string type = (ext == ".jpg" || ext == ".png" || ext == ".jpeg") ? "image" : "document";
-
-                        var fileName = $"{Guid.NewGuid()}{ext}";
-                        var path = Path.Combine(uploadsFolder, fileName);
-
-                        using (var stream = new FileStream(path, FileMode.Create))
-                        {
-                            await file.CopyToAsync(stream);
-                        }
-
-                        var jobFile = new JobFile
-                        {
-                            FilePath = "/uploads/" + fileName,
-                            FileType = type,
-                            JobId = job.Id
-                        };
-                        _context.Add(jobFile);
-                    }
-
-                    await _context.SaveChangesAsync();
+                    using var ms = new MemoryStream();
+                    await imageFile.CopyToAsync(ms);
+                    job.ImageData = ms.ToArray();
+                    job.ImageMimeType = imageFile.ContentType;
                 }
+
+
+                if (documentFile != null && documentFile.Length > 0)
+                {
+                    using var ms = new MemoryStream();
+                    await documentFile.CopyToAsync(ms);
+                    job.DocumentData = ms.ToArray();
+                    job.DocumentMimeType = documentFile.ContentType;
+                }
+
+                _context.Add(job);
+                await _context.SaveChangesAsync();
 
                 return RedirectToAction("Dashboard", "HR");
             }
 
-            ViewBag.Categories = new SelectList(GetStaticCategories(), job.Category);
             return View(job);
+        }
+
+        [HttpGet]
+        public IActionResult Image(int id)
+        {
+            var job = _context.Jobs.Find(id);
+            if (job?.ImageData == null || job.ImageMimeType == null)
+                return NotFound();
+
+            return File(job.ImageData, job.ImageMimeType);
+        }
+
+        [HttpGet]
+        public IActionResult Document(int id)
+        {
+            var job = _context.Jobs.Find(id);
+            if (job?.DocumentData == null || job.DocumentMimeType == null)
+                return NotFound();
+
+            return File(job.DocumentData, job.DocumentMimeType);
         }
 
         // POST: Jobs/Apply
@@ -155,22 +162,16 @@ namespace Jobber.Controllers
             if (user == null || resumeFile == null || resumeFile.Length == 0)
                 return BadRequest();
 
-            var uploads = Path.Combine(_env.WebRootPath, "resumes");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            var fileName = Guid.NewGuid() + Path.GetExtension(resumeFile.FileName);
-            var filePath = Path.Combine(uploads, fileName);
-
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await resumeFile.CopyToAsync(stream);
-            }
+            using var memoryStream = new MemoryStream();
+            await resumeFile.CopyToAsync(memoryStream);
 
             var application = new JobApplication
             {
                 JobId = jobId,
                 UserId = user.Id,
-                ResumePath = "/resumes/" + fileName,
-                Description = description
+                Description = description,
+                ResumeData = memoryStream.ToArray(),
+                ResumeMimeType = resumeFile.ContentType
             };
 
             _context.JobApplications.Add(application);
@@ -178,6 +179,16 @@ namespace Jobber.Controllers
 
             TempData["ApplySuccess"] = "Your application has been submitted successfully.";
             return RedirectToAction("Index", "Home");
+        }
+
+        [HttpGet]
+        public IActionResult Resume(int id)
+        {
+            var application = _context.JobApplications.Find(id);
+            if (application == null || application.ResumeData == null || application.ResumeMimeType == null)
+                return NotFound();
+
+            return File(application.ResumeData, application.ResumeMimeType, "resume");
         }
 
         // GET: Jobs/Applicants/
@@ -241,7 +252,7 @@ namespace Jobber.Controllers
                 .Where(a => a.SubmittedAt < threshold)
                 .ToList();
 
-            if (outdatedApps.Any())
+            if (outdatedApps.Count > 0)
             {
                 _context.JobApplications.RemoveRange(outdatedApps);
                 await _context.SaveChangesAsync();
@@ -260,6 +271,11 @@ namespace Jobber.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Job job, List<IFormFile> UploadedFiles)
         {
+            if (string.IsNullOrWhiteSpace(job.JobType))
+            {
+                ModelState.AddModelError("JobType", "Job Type is required.");
+            }
+
             if (!ModelState.IsValid)
             {
                 ViewBag.Categories = new SelectList(GetStaticCategories(), job.Category);
@@ -333,8 +349,101 @@ namespace Jobber.Controllers
                 .OrderByDescending(j => j.Id)
                 .ToPagedList(pageNumber, pageSize);
 
+            List<int> likedJobIds = new List<int>();
+
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var userId = _userManager.GetUserId(User);
+                likedJobIds = _context.LikedJobs
+                                .Where(l => l.UserId == userId)
+                                .Select(l => l.JobId)
+                                .ToList();
+            }
+
             ViewBag.Categories = GetStaticCategories();
+            ViewBag.LikedJobIds = likedJobIds;
+
             return View(jobs);
+        }
+
+        public IActionResult Details(int id)
+        {
+            var job = _context.Jobs
+                .Include(j => j.Files)
+                .Include(j => j.CreatedBy)
+                .FirstOrDefault(j => j.Id == id);
+
+            if (job == null) return NotFound();
+
+            return View(job);
+        }
+
+        public async Task<IActionResult> PartialDetails(int id)
+        {
+            var job = await _context.Jobs.FirstOrDefaultAsync(j => j.Id == id);
+            if (job == null) return NotFound();
+
+            return PartialView("_JobDetailPartial", job);
+        }
+
+        // Like page
+        [HttpPost]
+        public async Task<IActionResult> ToggleLike(int jobId)
+        {
+            if (User?.Identity?.IsAuthenticated != true)
+            {
+                return Json(new { success = false, requireLogin = true });
+            }
+
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Json(new { success = false, requireLogin = true });
+            }
+
+            var liked = _context.LikedJobs
+                ?.FirstOrDefault(l => l.UserId == userId && l.JobId == jobId);
+
+            if (liked != null)
+            {
+                if (_context.LikedJobs != null)
+                {
+                    _context.LikedJobs.Remove(liked);
+                }
+                await _context.SaveChangesAsync();
+                return Json(new { success = true, liked = false });
+            }
+            else
+            {
+                if (_context.LikedJobs != null)
+                {
+                    _context.LikedJobs.Add(new LikedJob { UserId = userId!, JobId = jobId });
+                }
+                await _context.SaveChangesAsync();
+                return Json(new { success = true, liked = true });
+            }
+        }
+
+        public IActionResult Liked()
+        {
+            if (User?.Identity?.IsAuthenticated != true)
+            {
+                return RedirectToAction("Login", "Account", new { returnUrl = "/Jobs/Liked" });
+            }
+
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return RedirectToAction("Login", "Account", new { returnUrl = "/Jobs/Liked" });
+            }
+
+            var likedJobs = _context.LikedJobs
+                .Where(l => l.UserId == userId)
+                .Select(l => l.Job!)
+                .Where(j => j != null)
+                .ToList();
+
+            return View(likedJobs);
         }
     }
 }

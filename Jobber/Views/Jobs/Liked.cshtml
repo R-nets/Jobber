@@ -1,0 +1,102 @@
+﻿@model IEnumerable<Jobber.Models.Job>
+@{
+    ViewData["Title"] = "Liked Jobs";
+}
+
+<div class="alert alert-info mt-1 p-2">
+    <h2>Your Liked Jobs</h2>
+</div>
+
+@if (!Model.Any())
+{
+    <p>You have no liked jobs yet.</p>
+}
+else
+{
+    <div class="row">
+        @foreach (var job in Model)
+        {
+            <div class="container my-5" style="background-color: rgba(255,255,255,0.85);border: 1px solid #ccc;border-radius: 12px;padding: 20px;margin: 20px;box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+                <br>
+                <h2>@job.Title</h2>
+                <p class="text-muted">@job.Category</p>
+                @if (job.Salary.HasValue)
+                {
+                    <p><strong>Salary:</strong> $@job.Salary.Value</p>
+                }
+
+                <p class="text-muted">Posted @job.CreatedAt.ToString("g")</p>
+                <p><strong>Job Type:</strong> @job.JobType</p>
+
+                <p><strong>Description:</strong></p>
+                <div>@job.Description</div>
+
+                <p><strong>Career Aspects:</strong></p>
+                <div>@job.CareerAspects</div><br>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-controller="Jobs" asp-action="Apply" method="post" enctype="multipart/form-data" class="mt-4">
+                        <input type="hidden" name="jobId" value="@job.Id" />
+                        <textarea name="description" class="form-control mb-2" placeholder="Brief description" required></textarea>
+                        <input type="file" name="resumeFile" class="form-control mb-2" required />
+                        <button type="submit" class="btn btn-success btn-lg w-100">Apply Now</button>
+                    </form>
+                }
+                else
+                {
+                    <a href="/Account/Login" class="btn btn-secondary btn-lg mt-3 w-100">Login to Apply</a>
+                }
+
+                <br>
+
+                <div class="d-flex justify-content-between align-items-center" style="bottom: 20px; right: 20px;">
+                    <button class="btn btn-success btn-lg w-100 like-btn" data-job-id="@job.Id">
+                        ♡ Like
+                    </button>
+                </div>
+
+            </div>
+        }
+    </div>
+}
+
+
+<!-- like storage-->
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const jobCards = document.querySelectorAll(".job-listing[data-job-id]");
+            const jobDetailsContainer = document.getElementById("rightJobDetail");
+
+            document.querySelectorAll(".like-btn").forEach(btn => {
+                btn.addEventListener("click", function (e) {
+
+                    const jobId = this.dataset.jobId;
+
+                    fetch(`/Jobs/ToggleLike?jobId=${jobId}`, { method: "POST" })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.requireLogin) {
+                                if (confirm("You need to register or login to like jobs. Go to login page?")) {
+                                    window.location.href = "/Account/Login?returnUrl=" + encodeURIComponent(window.location.pathname);
+                                }
+                                return;
+                            }
+                            this.classList.toggle("liked", data.liked);
+                            this.innerText = data.liked ? "♥ Liked" : "♡ Like";
+                            localStorage.setItem(`liked-${jobId}`, data.liked);
+                        });
+                });
+            });
+
+            document.querySelectorAll(".like-btn").forEach(btn => {
+                const jobId = btn.dataset.jobId;
+                if (localStorage.getItem(`liked-${jobId}`) === "true") {
+                    btn.classList.add("liked");
+                    btn.innerText = "♥ Liked";
+                }
+            });
+        });
+    </script>
+}

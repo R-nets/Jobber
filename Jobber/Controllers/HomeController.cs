@@ -1,6 +1,7 @@
 ﻿using Jobber.Data;
 using Jobber.Models;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -15,13 +16,15 @@ public class HomeController : Controller
 {
     private readonly ApplicationDbContext _context;
 
+    public int CreatedAt { get; private set; }
+
     public HomeController(ApplicationDbContext context)
     {
         _context = context;
     }
 
     // category list
-    private List<string> GetStaticCategories()
+    private static List<string> GetStaticCategories()
     {
         return new List<string>
         {
@@ -42,7 +45,7 @@ public class HomeController : Controller
 
         var jobs = _context.Jobs
             .Include(j => j.Files)
-            .OrderByDescending(j => j.Id) 
+            .OrderByDescending(j => j.CreatedAt)
             .ToPagedList(pageNumber, pageSize);
 
         ViewBag.Categories = GetStaticCategories();
@@ -87,7 +90,7 @@ public class HomeController : Controller
                     {
                         var filePath = Path.Combine(uploadsFolder, photo.FileName);
 
-                        using (var stream = new FileStream(filePath, FileMode.Create))
+                       using (var stream = new FileStream(filePath, FileMode.Create))
                         {
                             await photo.CopyToAsync(stream);
                         }

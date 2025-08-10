@@ -5,80 +5,120 @@
 }
 
 <div class="alert alert-info mt-1 p-2">
-    <h2>HR - Dashboard</h2>
+    <h2>HR Dashboard</h2>
 </div>
 
-@if (TempData["Message"] != null)
-{
-    <div class="alert alert-success">@TempData["Message"]</div>
-}
+<div class="container mt-4">
 
-@foreach (var job in Model)
-{
-    <div class="card p-3 mb-3 shadow-sm">
-        <h4>@job.Title</h4>
-        <p><strong>Category:</strong> @job.Category</p>
-        <p><strong>Career Aspects:</strong> @job.CareerAspects</p>
-        <p><strong>Description:</strong> @job.Description</p>
-        <p><strong>Salary:</strong> $@job.Salary</p>
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+            @TempData["Message"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
 
-        @if (!string.IsNullOrEmpty(job.ImagePath))
-        {
-            <p><strong>Image:</strong></p>
-            <img src="@job.ImagePath" class="img-fluid rounded mb-2" style="max-height: 200px;" />
-        }
+    @if (!Model.Any())
+    {
+        <div class="alert alert-warning mt-4">
+            You haven’t posted any jobs yet. Click <a asp-controller="Jobs" asp-action="Create">here</a> to post a new job.
+        </div>
+    }
 
-        @if (!string.IsNullOrEmpty(job.DocumentPath))
-        {
-            var ext = System.IO.Path.GetExtension(job.DocumentPath).ToLower();
-            if (ext == ".pdf")
-            {
-                <div class="doc-preview mb-3">
-                    <iframe src="@job.DocumentPath" title="Document Preview" class="w-100 h-100 border rounded" style="height: 400px;"></iframe>
+    @foreach (var job in Model)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h4 class="card-title text-primary">@job.Title</h4>
+
+                <div class="d-flex flex-wrap gap-3 mb-3">
+                    <span class="badge bg-secondary">@job.Category</span>
+                    <span class="badge bg-success">Salary: $@job.Salary</span>
                 </div>
-            }
-            else
-            {
-                <p>
-                    <a href="@job.DocumentPath" target="_blank" class="btn btn-outline-primary">View Document</a>
-                </p>
-            }
-        }
 
-        @if (job.Files != null && job.Files.Any())
-        {
-            <p><strong>Additional Files:</strong></p>
-            <div class="row g-2">
-                @foreach (var file in job.Files)
+                <p class="mb-1"><strong>Career Aspects:</strong> @job.CareerAspects</p>
+                <p class="mb-2"><strong>Description:</strong> @job.Description</p>
+
+                @if (job.ImageData != null)
                 {
-                    <div class="col-md-6">
-                        @if (file.FileType == "image")
-                        {
-                            <img src="@file.FilePath" class="img-fluid rounded shadow-sm mb-2" alt="Photo" style="max-height: 200px;" />
-                        }
-                        else if (file.FileType == "document")
-                        {
-                            <iframe src="@file.FilePath" class="job-doc"></iframe>
-                        }
+                    <img src="@Url.Action("Image", "Jobs", new { id = job.Id })"
+                         alt="Job Image"
+                         class="img-fluid rounded mb-3"
+                         style="max-height: 200px;" />
+                }
+
+                @if (job.DocumentData != null)
+                {
+                    if (job.DocumentMimeType?.ToLower() == "application/pdf")
+                    {
+                        <iframe src="@Url.Action("Document", "Jobs", new { id = job.Id })"
+                                class="w-100 mb-3 border rounded"
+                                style="height: 300px;" frameborder="0">
+                        </iframe>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Document", "Jobs", new { id = job.Id })"
+                           target="_blank"
+                           class="btn btn-outline-secondary mb-3">
+                            View Attached Document
+                        </a>
+                    }
+                }
+
+                @if (job.Files != null && job.Files.Count > 0)
+                {
+                    <div class="mb-3">
+                        <strong>Additional Files:</strong>
+                        <div class="row mt-2 g-2">
+                            @foreach (var file in job.Files)
+                            {
+                                <div class="col-md-6">
+                                    @if (file.FileType == "image")
+                                    {
+                                        <img src="@Url.Action("File", "Jobs", new { id = file.Id })"
+                                             class="img-fluid rounded shadow-sm mb-2"
+                                             alt="Additional Image"
+                                             style="max-height: 200px;" />
+                                    }
+                                    else if (file.FileType == "document")
+                                    {
+                                        <iframe src="@Url.Action("File", "Jobs", new { id = file.Id })"
+                                                class="w-100 rounded border"
+                                                style="height: 250px;" title="Document File">
+                                        </iframe>
+                                    }
+                                </div>
+                            }
+                        </div>
                     </div>
                 }
-            </div>
-        }
 
-        <div class="mt-2">
-            @if (User.IsInRole("HR"))
-            {
-                <a asp-controller="Jobs" asp-action="Applicants" asp-route-id="@job.Id" class="btn btn-info ms-2">View Applicants</a>
-                <form asp-action="CleanOldApplications" asp-controller="Jobs" method="post" class="d-inline">
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Clean Outdated Applicants</button>
-                </form>
-            }
-            <a asp-controller="Jobs" asp-action="Edit" asp-route-id="@job.Id" class="btn btn-warning">Edit</a>
-            <form asp-controller="HR" asp-action="Delete" method="post" onsubmit="return confirm('Delete this job?');">
-                <input type="hidden" name="id" value="@job.Id" />
-                <button type="submit" class="btn btn-danger">Delete</button>
-            </form>
-            
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    @if (User.IsInRole("HR"))
+                    {
+                        <a asp-controller="Jobs" asp-action="Applicants" asp-route-id="@job.Id" class="btn btn-outline-info">
+                            View Applicants
+                        </a>
+
+                        <form asp-controller="Jobs" asp-action="CleanOldApplications" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger">
+                                Clean Outdated Applicants
+                            </button>
+                        </form>
+                    }
+
+                    <a asp-controller="Jobs" asp-action="Edit" asp-route-id="@job.Id" class="btn btn-warning">
+                        Edit
+                    </a>
+
+                    <form asp-controller="HR" asp-action="Delete" method="post" class="d-inline"
+                          onsubmit="return confirm('Are you sure you want to delete this job?');">
+                        <input type="hidden" name="id" value="@job.Id" />
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                </div>
+            </div>
         </div>
-    </div>
-}
+    }
+</div>

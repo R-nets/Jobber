@@ -1,0 +1,69 @@
+﻿@model Jobber.Models.Job
+
+<div class="card m-3 p-4 shadow-lg fade-in" style="background-color: rgba(255,255,255,0.85);">
+    <h4>@Model.Title</h4>
+    <p class="text-muted">@Model.Category</p>
+
+    @if (Model.Salary.HasValue)
+    {
+        <p><strong>Salary:</strong> $@Model.Salary.Value</p>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.JobType))
+    {
+        <p><strong>Job Type:</strong> @Model.JobType</p>
+    }
+
+    <p class="text-muted small">
+        <strong>Posted:</strong> @(Model.CreatedAt != DateTime.MinValue ? Model.CreatedAt.ToString("g") : "Unknown")
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.CareerAspects))
+    {
+        <p><strong>Career Aspects:</strong> @Model.CareerAspects</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Description))
+    {
+        <div class="job-description mt-2">
+            <p>@Model.Description</p>
+        </div>
+    }
+
+    @if (Model.ImageData != null)
+    {
+        <img src="@Url.Action("Image", "Jobs", new { id = Model.Id })"
+             class="img-fluid rounded mb-3"
+             style="max-height: 200px;" alt="Job Image" />
+    }
+
+    @if (Model.DocumentData != null)
+    {
+        if (Model.DocumentMimeType?.ToLower() == "application/pdf")
+        {
+            <iframe src="@Url.Action("Document", "Jobs", new { id = Model.Id })"
+                    class="w-100 mb-3 border rounded"
+                    style="height: 300px;" frameborder="0"></iframe>
+        }
+        else
+        {
+            <a href="@Url.Action("Document", "Jobs", new { id = Model.Id })"
+               class="btn btn-outline-secondary mb-2"
+               target="_blank">View Document</a>
+        }
+    }
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <form asp-controller="Jobs" asp-action="Apply" method="post" enctype="multipart/form-data" class="mt-3">
+            <input type="hidden" name="jobId" value="@Model.Id" />
+            <textarea name="description" class="form-control mb-2" placeholder="Brief description" required></textarea>
+            <input type="file" name="resumeFile" class="form-control mb-2" required />
+            <button type="submit" class="btn btn-success btn-lg w-100">Apply Now</button>
+        </form>
+    }
+    else
+    {
+        <a href="/Account/Login" class="btn btn-secondary btn-lg mt-3 w-100">Login to Apply</a>
+    }
+</div>

@@ -3,6 +3,16 @@
     ViewData["Title"] = "Create Job";
     var categories = ViewBag.Categories as SelectList ?? new SelectList(new List<string>());
 }
+@{
+    var jobTypes = new List<SelectListItem>
+    {
+        new SelectListItem("Full-Time", "Full-Time"),
+        new SelectListItem("Part-Time", "Part-Time"),
+        new SelectListItem("Contract", "Contract"),
+        new SelectListItem("Internship", "Internship"),
+        new SelectListItem("Remote", "Remote"),
+    };
+}
 
 <div class="alert alert-info mt-1 p-2">
     <h2>Create Job</h2>
@@ -32,6 +42,14 @@
         </div>
 
         <div class="mb-3">
+            <label asp-for="JobType" class="form-label"></label>
+            <select asp-for="JobType" asp-items="jobTypes" class="form-select">
+                <option value="">-- Select Job Type --</option>
+            </select>
+            <span asp-validation-for="JobType" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
             <label asp-for="CareerAspects" class="form-label"></label>
             <textarea asp-for="CareerAspects" class="form-control" rows="3"
                       placeholder="Please include daily main task(s) in this job"></textarea>
@@ -52,8 +70,11 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Upload Files</label>
-            <input type="file" name="UploadedFiles" multiple class="form-control" />
+            <label for="imageFile">Image:</label>
+            <input type="file" name="imageFile" class="form-control" />
+
+            <label for="documentFile">Document:</label>
+            <input type="file" name="documentFile" class="form-control" />
             <small class="form-text text-muted">Upload PNG, JPG, PDF, DOCX (optional)</small>
         </div>
 
